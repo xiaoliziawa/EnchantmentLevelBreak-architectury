@@ -1,15 +1,15 @@
 package com.lirxowo.enchantmentlevelbreak.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
-import net.minecraft.server.permissions.Permission;
-import net.minecraft.server.permissions.PermissionLevel;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -24,21 +24,21 @@ import java.util.Optional;
 
 public class CEnchantCommand {
 
-    private static final SuggestionProvider<CommandSourceStack> SUGGEST_ENCHANTMENTS = (context, builder) ->
-            SharedSuggestionProvider.suggestResource(context.getSource().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).keySet(), builder);
+    private static final SuggestionProvider<CommandSourceStack> SUGGEST_ENCHANTMENTS = SuggestionProviders.serverOnly((server, context, builder) ->
+            SuggestionContext.suggestResource(server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).keySet(), builder));
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("cenchant")
-                .requires(source -> source.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.GAMEMASTERS)))
-                .then(Commands.argument("enchantment", StringArgumentType.greedyString())
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                .then(Commands.argument("enchantment", StringArgument.greedyString())
                         .suggests(SUGGEST_ENCHANTMENTS)
                         .executes(context -> enchantItem(context.getSource(),
-                                StringArgumentType.getString(context, "enchantment"),
+                                StringArgument.getString(context, "enchantment"),
                                 1))
-                        .then(Commands.argument("level", IntegerArgumentType.integer(1))
+                        .then(Commands.argument("level", IntegerArgument.integer(1))
                                 .executes(context -> enchantItem(context.getSource(),
-                                        StringArgumentType.getString(context, "enchantment"),
-                                        IntegerArgumentType.getInteger(context, "level"))))));
+                                        StringArgument.getString(context, "enchantment"),
+                                        IntegerArgument.getInteger(context, "level"))))));
     }
 
     private static int enchantItem(CommandSourceStack source, String enchantmentInput, int level) throws CommandSyntaxException {
@@ -79,7 +79,7 @@ public class CEnchantCommand {
         }
 
         Holder<Enchantment> enchantment;
-        Optional<Holder.Reference<Enchantment>> enchantmentOpt = source.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(enchantmentId);
+        Optional<Holder.Reference<Enchantment>> enchantmentOpt = source.getServer().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(enchantmentId);
         if (enchantmentOpt.isEmpty()) {
             source.sendFailure(Component.translatable("command.enchantmentlevelbreak.error.invalid_enchantment", enchantmentName));
             return 0;
